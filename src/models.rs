@@ -47,7 +47,7 @@ impl Conversation {
     }
 
     pub fn push(&mut self, message: Message) {
-        if self.messages.isempty() && message.role == Role::User {
+        if self.messages.is_empty() && message.role == Role::User {
             self.title = message.content.to_string();
         }
         self.updated_at = Utc::now();
@@ -59,4 +59,41 @@ impl Conversation {
 fn make_title(text: &str) -> String {
     const MAX_CHARS: usize = 40;
     let one_line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+
+    if one_line.chars().count() <= MAX_CHARS {
+        one_line
+    } else {
+        let short: String = one_line.chars().take(MAX_CHARS).collect();
+        format!("{}...", short.trim_end())
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct ConversationSummary {
+    pub id: Uuid,
+    pub title: String,
+    pub updated_at: DateTime<Utc>,
+    pub message_count: usize,
+}
+
+impl From<&Conversation> for ConversationSummary {
+    fn from(c: &Conversation) -> Self {
+        Self {
+            id: c.id,
+            title: c.title.clone(),
+            updated_at: c.updated_at,
+            message_count: c.messages.len(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct SendMessageResponse {
+    pub reply: String, 
+}
+
+pub enum StreamUpdate {
+    Delta(String),
+    Done,
+    Error(String),
 }
