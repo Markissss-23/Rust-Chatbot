@@ -97,3 +97,35 @@ pub enum StreamUpdate {
     Done,
     Error(String),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_titles_are_kept() {
+        assert_eq!(make_title("Hello World"), "Hello World");
+    }
+
+    #[test]
+    fn long_titles_are_truncated() {
+        let title = make_title(&"a".repeat(100));
+        assert_eq!(title.chars().count(), 43);
+        assert!(title.ends_with("..."));
+    }
+
+    #[test]
+    fn whitespace_is_collapsed() {
+        assert_eq!(make_title("hi\n\n\t there"), "hi there");
+    }
+
+    #[test]
+    fn first_user_message_sets_title() {
+        let mut conv = Conversation::new();
+        conv.push(Message::new(Role::User, "Hi how are you?"));
+        conv.push(Message::new(Role::User, "I'm fine, thanks!"));
+        assert_eq!(conv.title, "Hi how are you?");
+        assert_eq!(conv.messages.len(), 2);
+
+    }
+}
