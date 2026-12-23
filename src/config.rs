@@ -1,7 +1,7 @@
 use std::env;
 
 #[derive(Debug, Clone)]
-pub struct config {
+pub struct Config {
     pub api_key: String,
     pub model: String,
     pub max_tokens: u32,
@@ -12,11 +12,9 @@ pub struct config {
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-
         // load api key from .env otherwise error
-        let api_key = env::var("GEMINI_API_KEY").map_err(|_| {
-            "Missing environment variable: GEMINI_API_KEY".toString()
-        })?;
+        let api_key = env::var("GEMINI_API_KEY")
+            .map_err(|_| "Missing environment variable: GEMINI_API_KEY".to_string())?;
 
         // load model from .env otherwise use default to gemini-3.8-flash
         let model = env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-3.8-flash".to_string());
@@ -37,18 +35,16 @@ impl Config {
             .and_then(|v| v.parse().ok())
             .unwrap_or(3000);
 
-        let data_file = env::var("DATA_FILE")
-            .unwrap_or_else(|_| "data/conversations.json".to_string());
+        let data_file =
+            env::var("DATA_FILE").unwrap_or_else(|_| "data/conversations.json".to_string());
 
-        Ok(
-            Self {
-                api_key,
-                model,
-                max_tokens,
-                system_prompt,
-                port,
-                data_file,
-            }
-        )
+        Ok(Self {
+            api_key,
+            model,
+            max_tokens,
+            system_prompt,
+            port,
+            data_file,
+        })
     }
 }
