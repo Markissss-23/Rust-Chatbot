@@ -1,7 +1,8 @@
 mod config;
 mod error;
-mod models;
 mod llm;
+mod models;
+mod store;
 
 fn main() {
     println!("Hello, world!");

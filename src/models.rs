@@ -26,6 +26,7 @@ impl Message {
     }
 }
 
+#[derive(Deserialize, Serialize, Clone)]
 pub struct Conversation {
     pub id: Uuid,
     pub title: String,
