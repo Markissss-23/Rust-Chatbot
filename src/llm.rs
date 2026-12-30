@@ -10,7 +10,7 @@ use crate::{
     models::{Message, Role, StreamUpdate},
 };
 
-const API_BASE: &str = "https://generativelanguage.googleapis.com/v1beta2/models";
+const API_BASE: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_HISTORY_MESSAGES: usize = 40;
 
 #[derive(Clone)]
@@ -291,3 +291,34 @@ fn find_event_end(buf: &[u8]) -> Option<(usize,usize)> {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_lf_and_crlf_boundaries() {
+        assert_eq!(find_event_end(b"data:x\n\nrest"), Some((6,2)));
+        assert_eq!(find_event_end(b"data:x\r\n\r\nrest"), Some((6,4)));
+        assert_eq!(find_event_end(b"partial"), None);
+    }
+
+    #[test]
+    fn reads_text_and_skips_thoughts() {
+        let json = r#"{"candidates":[{"content":{"role":"model","parts":[{"text":"thinking...","thought":true},{"text":"Hi"},{"text":" there"}]}}]}"#;
+        let resp: ApiResponse = serde_json::from_str(json).unwrap();
+        assert_eq!(resp.text(), "Hi there");
+        assert!(resp.problem().is_none());
+    }
+
+    #[test]
+    fn reports_blocked_prompts() {
+        let json = r#"{"promptFeedback":{"blockReason":"SAFETY"}}"#;
+        let resp: ApiResponse = serde_json::from_str(json).unwrap();
+        assert!(resp.problem().unwrap().contains("SAFETY"));
+    }
+
+    #[test]
+    fn assistant_becomes_model_role() {
+        assert_eq!(api_role(Role::User), "user");
+        assert_eq!(api_role(Role::Assistant), "model");
+    }
+}
