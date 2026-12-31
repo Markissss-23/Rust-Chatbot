@@ -73,7 +73,7 @@ struct ResponsePart {
     thought: bool,
 }
 
-#[derive(Deserialize)] 
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PromptFeedback {
     block_reason: Option<String>,
@@ -103,32 +103,36 @@ impl ApiResponse {
                     .collect::<String>()
             })
             .unwrap_or_default()
-            
     }
 
     fn problem(&self) -> Option<String> {
         if let Some(error) = &self.error {
-            return Some(error.message.clone())
-        } 
+            return Some(error.message.clone());
+        }
         self.prompt_feedback
             .as_ref()
             .and_then(|feedback| feedback.block_reason.clone())
-            .map(|reason| format!("Gemini blocked this blocked this message ({}), try rephrasing it", reason))
+            .map(|reason| {
+                format!(
+                    "Gemini blocked this blocked this message ({}), try rephrasing it",
+                    reason
+                )
+            })
     }
 }
 
-fn api_role(role:Role) -> &'static str {
+fn api_role(role: Role) -> &'static str {
     match role {
         Role::User => "user",
         Role::Assistant => "model",
     }
 }
 
-
 impl LlmClient {
     pub fn new(config: Config) -> Self {
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(30))
             .build()
             .expect("Failed to build HTTP client");
 
@@ -138,8 +142,7 @@ impl LlmClient {
     fn build_request(&self, history: &[Message], stream: bool) -> reqwest::RequestBuilder {
         let start = history.len().saturating_sub(MAX_HISTORY_MESSAGES);
         let mut recent = &history[start..];
-        if recent.first()
-            .map(|m| m.role) == Some(Role::Assistant) {
+        if recent.first().map(|m| m.role) == Some(Role::Assistant) {
             recent = &recent[1..];
         }
 
@@ -154,15 +157,21 @@ impl LlmClient {
         let body = ApiRequest {
             system_instruction: ApiContent {
                 role: None,
-                parts: vec![ApiPart {text: &self.config.system_prompt,}],
+                parts: vec![ApiPart {
+                    text: &self.config.system_prompt,
+                }],
             },
             contents,
             generation_config: GenerationConfig {
                 max_output_tokens: self.config.max_tokens,
-            }
+            },
         };
-        
-        let action = if stream { "streamGenerateContent?alt=sse"} else { "generateContent" };
+
+        let action = if stream {
+            "streamGenerateContent?alt=sse"
+        } else {
+            "generateContent"
+        };
         let URL = format!("{API_BASE}/{}:{action}", self.config.model);
 
         self.http
@@ -179,7 +188,7 @@ impl LlmClient {
         if let Some(problem) = data.problem() {
             return Err(AppError::Llm(problem));
         }
-        
+
         let text = data.text();
         if text.is_empty() {
             return Err(AppError::Llm("Empty response from LLM".to_string()));
@@ -188,28 +197,27 @@ impl LlmClient {
     }
 
     pub async fn stream(
-        &self, 
+        &self,
         history: &[Message],
         tx: &mpsc::Sender<StreamUpdate>,
-    ) -> Result<String,  AppError> {
+    ) -> Result<String, AppError> {
         let resp = self.build_request(history, true).send().await?;
         let resp = check_status(resp).await?;
-        
+
         let mut bytes = resp.bytes_stream();
         let mut buffer: Vec<u8> = Vec::new();
         let mut full_text = String::new();
-        
+
         while let Some(chunk) = bytes.next().await {
             (&mut buffer).extend_from_slice(&chunk?);
 
             while let Some((end, spe_len)) = find_event_end(&buffer) {
                 let raw: Vec<u8> = buffer.drain(..end + spe_len).collect();
                 if !handle_event(&raw, &mut full_text, tx).await? {
-                    return Ok(full_text)
+                    return Ok(full_text);
                 }
             }
-        }   
-
+        }
 
         if !buffer.is_empty() {
             handle_event(&buffer, &mut full_text, tx).await?;
@@ -218,18 +226,22 @@ impl LlmClient {
         if full_text.is_empty() {
             return Err(AppError::Llm("empty response".to_string()));
         }
-        
+
         Ok(full_text)
     }
 }
 
-
-
-async fn handle_event(raw: &[u8], full_text: &mut String, tx:&mpsc::Sender<StreamUpdate>) -> Result<bool, AppError> {
+async fn handle_event(
+    raw: &[u8],
+    full_text: &mut String,
+    tx: &mpsc::Sender<StreamUpdate>,
+) -> Result<bool, AppError> {
     let raw = String::from_utf8_lossy(raw);
 
     for line in raw.lines() {
-        let Some(data) = line.strip_prefix("data:") else { continue };
+        let Some(data) = line.strip_prefix("data:") else {
+            continue;
+        };
 
         let chunk: ApiResponse = match serde_json::from_str(data.trim()) {
             Ok(chunk) => chunk,
@@ -240,7 +252,7 @@ async fn handle_event(raw: &[u8], full_text: &mut String, tx:&mpsc::Sender<Strea
         };
 
         if let Some(problem) = chunk.problem() {
-            return Err(AppError::Llm(problem))
+            return Err(AppError::Llm(problem));
         }
 
         let text = chunk.text();
@@ -254,7 +266,6 @@ async fn handle_event(raw: &[u8], full_text: &mut String, tx:&mpsc::Sender<Strea
             tracing::info!("Client disconnected stopping stream");
             return Ok(false);
         }
-
     }
     Ok(true)
 }
@@ -268,7 +279,7 @@ async fn check_status(resp: reqwest::Response) -> Result<reqwest::Response, AppE
     if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
         return Err(AppError::Llm("rate limit".to_string()));
     }
-    
+
     let body = resp.text().await.unwrap_or_default();
     let message = serde_json::from_str::<ApiErrorEnvelope>(&body)
         .map(|e| e.error.message)
@@ -277,16 +288,17 @@ async fn check_status(resp: reqwest::Response) -> Result<reqwest::Response, AppE
     Err(AppError::Llm(format!("{status}: {message}")))
 }
 
-fn find_event_end(buf: &[u8]) -> Option<(usize,usize)> {
-    let lf = buf.windows(2).position(|w| w == b"\n\n")
-        .map(|p| (p,2));
+fn find_event_end(buf: &[u8]) -> Option<(usize, usize)> {
+    let lf = buf.windows(2).position(|w| w == b"\n\n").map(|p| (p, 2));
 
-    let crlf = buf.windows(4).position(|w| w == b"\r\n\r\n")
-        .map(|p| (p,4));
+    let crlf = buf
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .map(|p| (p, 4));
 
-    match(lf, crlf) {
-        (Some(a), Some(b)) => Some(if a.0 < b.0 {a} else {b}),
-        (a,b) => a.or(b),
+    match (lf, crlf) {
+        (Some(a), Some(b)) => Some(if a.0 < b.0 { a } else { b }),
+        (a, b) => a.or(b),
     }
 }
 
@@ -296,8 +308,8 @@ mod tests {
 
     #[test]
     fn finds_lf_and_crlf_boundaries() {
-        assert_eq!(find_event_end(b"data:x\n\nrest"), Some((6,2)));
-        assert_eq!(find_event_end(b"data:x\r\n\r\nrest"), Some((6,4)));
+        assert_eq!(find_event_end(b"data:x\n\nrest"), Some((6, 2)));
+        assert_eq!(find_event_end(b"data:x\r\n\r\nrest"), Some((6, 4)));
         assert_eq!(find_event_end(b"partial"), None);
     }
 

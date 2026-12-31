@@ -49,7 +49,7 @@ impl Conversation {
 
     pub fn push(&mut self, message: Message) {
         if self.messages.is_empty() && message.role == Role::User {
-            self.title = message.content.to_string();
+            self.title = make_title(&message.content);
         }
         self.updated_at = Utc::now();
         self.messages.push(message);
@@ -88,9 +88,14 @@ impl From<&Conversation> for ConversationSummary {
     }
 }
 
+#[derive(Deserialize)]
+pub struct SendMessageRequest {
+    pub content: String,
+}
+
 #[derive(Debug, Serialize)]
 pub struct SendMessageResponse {
-    pub reply: String, 
+    pub reply: Message, 
 }
 
 pub enum StreamUpdate {

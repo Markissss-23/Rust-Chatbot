@@ -57,6 +57,7 @@ impl IntoResponse for AppError {
 
 impl From<reqwest::Error> for AppError {
     fn from(err: reqwest::Error) -> Self {
+        
         AppError::Llm(err.to_string())
     }
 }

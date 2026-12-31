@@ -10,6 +10,7 @@ use crate::{
     models::{Conversation, ConversationSummary, Message},
 };
 
+#[derive(Clone)]
 pub struct Store {
     inner: Arc<RwLock<HashMap<Uuid, Conversation>>>,
     path: PathBuf,
