@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10111d">
+    <title>Yuki</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar" id="sidebar" aria-label="Conversations">
+            <div class="brand"><span class="brand-icon" aria-hidden="true"><span class="pixel-avatar"></span></span> Yuki</div>
+            <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
+            <h2 class="history-heading">Conversations</h2>
+            <nav class="history" id="history" aria-label="Saved conversations"></nav>
+            <div class="connection" id="connection" role="status"><span></span> Connecting</div>
+        </aside>
+        <button class="backdrop" id="backdrop" aria-label="Close conversations" type="button" hidden></button>
+
+        <main class="main">
+            <header class="topbar">
+                <button class="icon-button menu-toggle" id="menu" type="button" aria-label="Open conversations" aria-controls="sidebar" aria-expanded="false">☰</button>
+                <h1 id="chat-title">New chat</h1>
+                <button class="icon-button delete-button" id="delete-chat" type="button" hidden>Delete chat</button>
+            </header>
+
+            <div class="chat-scroll" id="chat-scroll">
+                <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+                    <div class="welcome-art" aria-hidden="true">
+                        <div class="welcome-icon"><span class="pixel-avatar"></span></div>
+                    </div>
+                    <h2 id="welcome-title">What’s the <em>mission?</em></h2>
+                    <p>Ask a question or start with one of these ideas.</p>
+                    <div class="suggestions">
+                        <button type="button" data-prompt="Explain Rust ownership with a small example.">
+                            <span class="suggestion-icon" aria-hidden="true">⌘</span><span>Learn Rust<small>Explain ownership</small></span><span class="arrow" aria-hidden="true">↗</span>
+                        </button>
+                        <button type="button" data-prompt="Help me break a small coding project into manageable steps.">
+                            <span class="suggestion-icon" aria-hidden="true">≡</span><span>Plan a project<small>Break it into steps</small></span><span class="arrow" aria-hidden="true">↗</span>
+                        </button>
+                        <button type="button" data-prompt="Help me improve a piece of writing. Ask me to paste it first.">
+                            <span class="suggestion-icon" aria-hidden="true">✎</span><span>Improve writing<small>Get a second pair of eyes</small></span><span class="arrow" aria-hidden="true">↗</span>
+                        </button>
+                    </div>
+                </section>
+                <section class="messages" id="messages" aria-label="Conversation messages" role="log" hidden></section>
+            </div>
+
+            <div class="composer-area">
+                <p class="error" id="error" role="alert" hidden></p>
+                <form class="composer" id="composer">
+                    <textarea id="message" rows="1" aria-label="Message" placeholder="Message Yuki…" required></textarea>
+                    <button class="send" id="send" type="submit" aria-label="Send message" title="Send message" disabled>↑</button>
+                </form>
+                <div class="composer-hint">Enter to send <span>·</span> Shift+Enter for a new line</div>
+            </div>
+        </main>
+    </div>
+
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+        <form method="dialog">
+            <h2 id="delete-title">Delete this chat?</h2>
+            <p>The conversation and its messages will be removed.</p>
+            <div class="dialog-actions">
+                <button class="icon-button" value="cancel" autofocus>Cancel</button>
+                <button class="confirm-delete" value="delete">Delete chat</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>
